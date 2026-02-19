@@ -2,6 +2,16 @@
   "name": "@avebu/prisma-console",
   "version": "0.1.0",
   "description": "REPL for Prisma ORM",
+  "keywords": ["prisma", "repl", "console", "cli", "orm"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/avebu/prisma-console.git"
+  },
+  "bugs": {
+    "url": "https://github.com/avebu/prisma-console/issues"
+  },
+  "homepage": "https://github.com/avebu/prisma-console#readme",
+  "author": "Avebu Team",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.cjs",
@@ -13,6 +23,9 @@
   "files": ["dist", "README.md", "LICENSE"],
   "engines": {
     "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "tsup",

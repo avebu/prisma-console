@@ -161,7 +161,7 @@ function defineCommands(
     help: "List available commands",
     action() {
       this.output.write(
-        [
+        `${[
           "Dot commands:",
           ".help            Show this help",
           ".models          List model names",
@@ -176,7 +176,7 @@ function defineCommands(
           ".disconnect      Call db.$disconnect()",
           ".clear           Clear screen",
           ".exit            Exit console",
-        ].join("\n") + "\n",
+        ].join("\n")}\n`,
       );
       this.displayPrompt();
     },
