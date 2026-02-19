@@ -34,11 +34,15 @@ export type QueryTimingInfo = {
   action: string;
   durationMs: number;
   timestamp: Date;
+  query?: string;
+  params?: string;
+  target?: string;
 };
 
 export type QueryTimingController = {
   enabled: boolean;
   supported: boolean;
+  debugQueryEventsAvailable: boolean;
   getLast: () => QueryTimingInfo | null;
 };
 

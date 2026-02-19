@@ -26,6 +26,7 @@ export async function runCli(argv: string[], version: string): Promise<number> {
 
   const chalk = new Chalk({ level: options.noColor ? 0 : 1 });
   const envFiles = loadEnvFiles(options.cwd, options.schema);
+  suppressDebugLogEnvForConsole();
 
   try {
     const binding = await resolvePrismaBinding({
@@ -53,4 +54,16 @@ export async function runCli(argv: string[], version: string): Promise<number> {
     process.stderr.write(`${chalk.red(`Failed to start Prisma Console: ${message}`)}\n`);
     return 1;
   }
+}
+
+function suppressDebugLogEnvForConsole(): void {
+  if (process.env.PRISMA_CONSOLE_ALLOW_DEBUG === "1") {
+    return;
+  }
+
+  process.env.DEBUG = "";
+  process.env.LOG_LEVEL = "info";
+  process.env.PINO_LOG_LEVEL = "info";
+  process.env.LOGGER_LEVEL = "info";
+  process.env.PRISMA_LOG_LEVEL = "warn";
 }

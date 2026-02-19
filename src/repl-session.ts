@@ -1,5 +1,6 @@
 import { Chalk, type ChalkInstance } from "chalk";
 import boxen from "boxen";
+import fs from "node:fs";
 import repl from "node:repl";
 import vm from "node:vm";
 import { formatValue } from "./format";
@@ -28,7 +29,10 @@ export async function startReplSession(options: ReplSessionOptions): Promise<voi
 
   const context = vm.createContext(contextObject);
   let currentBinding = options.binding;
-  let timing = attachQueryTiming(currentBinding.db, (line) => process.stdout.write(`${line}\n`));
+  let timing = attachQueryTiming(currentBinding.db, {
+    noColor: options.noColor,
+    writeLine: (line) => process.stdout.write(`${line}\n`)
+  });
   let lastResult: unknown = undefined;
   const inputState = {
     suppressNextQuitKey: false,
@@ -40,8 +44,10 @@ export async function startReplSession(options: ReplSessionOptions): Promise<voi
 
   if (!options.quiet) {
     printBanner(chalk);
-    printStartupInfo(chalk, options.cwd, currentBinding.source, options.envFiles);
+    printStartupInfo(chalk, options.cwd, currentBinding.source, options.envFiles, timing);
   }
+
+  const restorePrismaDebugSuppression = installPrismaDebugLogSuppression();
 
   const server = repl.start({
     prompt: chalk.cyan("prisma> "),
@@ -93,7 +99,10 @@ export async function startReplSession(options: ReplSessionOptions): Promise<voi
       contextObject.prisma = currentBinding.db;
       contextObject.Prisma = currentBinding.Prisma;
 
-      timing = attachQueryTiming(currentBinding.db, (line) => process.stdout.write(`${line}\n`));
+      timing = attachQueryTiming(currentBinding.db, {
+        noColor: options.noColor,
+        writeLine: (line) => process.stdout.write(`${line}\n`)
+      });
       timing.enabled = wasTimingEnabled;
     },
     getDb: () => currentBinding.db
@@ -120,6 +129,7 @@ export async function startReplSession(options: ReplSessionOptions): Promise<voi
 
   server.once("exit", () => {
     void cleanup();
+    restorePrismaDebugSuppression();
     process.removeListener("SIGINT", sigintHandler);
     process.removeListener("SIGTERM", sigtermHandler);
   });
@@ -158,6 +168,7 @@ function defineCommands(
           ".tables          Alias for .models",
           ".page            Page through last result (space/enter next, q quit)",
           ".last            Show last query metadata",
+          ".query/.sql      Show last SQL query and duration (when available)",
           ".time on|off     Toggle query timing",
           ".env             Show loaded env file paths",
           ".reload          Recreate Prisma client",
@@ -234,6 +245,39 @@ function defineCommands(
       }
       this.displayPrompt();
     }
+  });
+
+  const printQuery = function (this: repl.REPLServer) {
+    const last = options.getTiming().getLast();
+    if (!last) {
+      this.output.write("No query recorded yet.\n");
+      this.displayPrompt();
+      return;
+    }
+
+    if (!last.query) {
+      this.output.write(
+        "Last query SQL is not available. Enable Prisma query debug logging to stream SQL events.\n"
+      );
+      this.displayPrompt();
+      return;
+    }
+
+    const target = last.target ? ` target=${last.target}` : "";
+    this.output.write(
+      `SQL ${last.durationMs.toFixed(1)}ms (${last.model}.${last.action})${target}\n${last.query}\n`
+    );
+    this.displayPrompt();
+  };
+
+  server.defineCommand("query", {
+    help: "Show the last SQL query and duration",
+    action: printQuery
+  });
+
+  server.defineCommand("sql", {
+    help: "Alias for .query",
+    action: printQuery
   });
 
   server.defineCommand("page", {
@@ -331,14 +375,21 @@ function printBanner(chalk: ChalkInstance): void {
   );
 }
 
-function printStartupInfo(chalk: ChalkInstance, cwd: string, source: string, envFiles: string[]): void {
-  const tips = ".help  .tables  .models  .page  .last  .time on/off  .exit";
+function printStartupInfo(
+  chalk: ChalkInstance,
+  cwd: string,
+  source: string,
+  envFiles: string[],
+  timing: QueryTimingController
+): void {
+  const tips = ".help  .tables  .models  .page  .last  .query  .time on/off  .exit";
   const lines = [
     `${chalk.dim("Project root:")} ${cwd}`,
     `${chalk.dim("Resolved Prisma Client from:")} ${source}`,
     `${chalk.dim("REPL symbols:")} db, prisma, Prisma`,
     `${chalk.dim("Quick tips:")} ${tips}`,
-    `${chalk.dim("Env files:")} ${envFiles.length > 0 ? envFiles.join(", ") : "none"}`
+    `${chalk.dim("Env files:")} ${envFiles.length > 0 ? envFiles.join(", ") : "none"}`,
+    `${chalk.dim("Debug query stream:")} ${timing.debugQueryEventsAvailable ? "available" : "off"}`
   ];
 
   process.stdout.write(`${lines.join("\n")}\n`);
@@ -693,4 +744,197 @@ function detachStdinListeners(): () => void {
       process.stdin.on("keypress", listener as (...args: unknown[]) => void);
     }
   };
+}
+
+function installPrismaDebugLogSuppression(): () => void {
+  const restoreStdout = installLineFilter(process.stdout, shouldSuppressPrismaDebugLine);
+  const restoreStderr = installLineFilter(process.stderr, shouldSuppressPrismaDebugLine);
+  const restoreFsWriteSync = installFsWriteSyncFilter(shouldSuppressPrismaDebugLine);
+  return () => {
+    restoreStdout();
+    restoreStderr();
+    restoreFsWriteSync();
+  };
+}
+
+function installLineFilter(
+  stream: NodeJS.WriteStream,
+  shouldSuppressLine: (line: string) => boolean
+): () => void {
+  const originalWrite = stream.write.bind(stream);
+  let pending = "";
+  let suppressDebugBlock = false;
+
+  function filteredWrite(chunk: unknown, encoding?: BufferEncoding, callback?: (error?: Error | null) => void) {
+    const text =
+      typeof chunk === "string" ? chunk : Buffer.isBuffer(chunk) ? chunk.toString(encoding ?? "utf8") : "";
+    if (text.length === 0) {
+      return originalWrite(chunk as never, encoding as never, callback as never);
+    }
+
+    const combined = `${pending}${text}`;
+    const parts = combined.split("\n");
+    pending = parts.pop() ?? "";
+
+    let output = "";
+    for (const line of parts) {
+      if (suppressDebugBlock) {
+        if (line.trim() === "}") {
+          suppressDebugBlock = false;
+        }
+        continue;
+      }
+
+      if (isPrismaDebugHeader(line)) {
+        suppressDebugBlock = true;
+        continue;
+      }
+
+      if (shouldSuppressLine(line)) {
+        continue;
+      }
+      output += `${line}\n`;
+    }
+    if (!suppressDebugBlock) {
+      if (isLikelyPartialPrismaDebugHeader(pending)) {
+        // Keep buffering only if this looks like the start of a prisma debug block.
+      } else if (shouldSuppressLine(pending)) {
+        pending = "";
+      } else if (pending.length > 0) {
+        output += pending;
+        pending = "";
+      }
+    }
+
+    if (output.length > 0) {
+      return originalWrite(output as never, encoding as never, callback as never);
+    }
+
+    if (callback) {
+      callback();
+    }
+    return true;
+  }
+
+  stream.write = filteredWrite as typeof stream.write;
+
+  return () => {
+    if (!suppressDebugBlock && pending.length > 0 && !shouldSuppressLine(pending)) {
+      originalWrite(pending as never);
+    }
+    stream.write = originalWrite as typeof stream.write;
+  };
+}
+
+function shouldSuppressPrismaDebugLine(line: string): boolean {
+  const trimmed = line.trim();
+  return (
+    line.includes("prisma.query") ||
+    trimmed.startsWith("prisma: {") ||
+    trimmed.startsWith('"query":') ||
+    trimmed.startsWith('"params":') ||
+    trimmed.startsWith('"durationMs":') ||
+    trimmed.startsWith('"target":') ||
+    trimmed === "}"
+  );
+}
+
+type SuppressionState = {
+  pending: string;
+  suppressDebugBlock: boolean;
+};
+
+function installFsWriteSyncFilter(shouldSuppressLine: (line: string) => boolean): () => void {
+  const originalWriteSync = fs.writeSync.bind(fs);
+  const states: Record<number, SuppressionState> = {
+    1: { pending: "", suppressDebugBlock: false },
+    2: { pending: "", suppressDebugBlock: false }
+  };
+
+  fs.writeSync = ((fd: number, data: unknown, ...args: unknown[]) => {
+    if (fd !== 1 && fd !== 2) {
+      return originalWriteSync(fd, data as never, ...(args as never[]));
+    }
+
+    const text = coerceWriteSyncDataToString(data);
+    if (text === null) {
+      return originalWriteSync(fd, data as never, ...(args as never[]));
+    }
+
+    const filtered = filterDebugChunk(states[fd], text, shouldSuppressLine);
+    if (filtered.length === 0) {
+      return Buffer.byteLength(text, "utf8");
+    }
+
+    const chunk = Buffer.from(filtered, "utf8");
+    return originalWriteSync(fd, chunk, 0, chunk.length, null);
+  }) as typeof fs.writeSync;
+
+  return () => {
+    fs.writeSync = originalWriteSync as typeof fs.writeSync;
+  };
+}
+
+function coerceWriteSyncDataToString(data: unknown): string | null {
+  if (typeof data === "string") {
+    return data;
+  }
+  if (Buffer.isBuffer(data)) {
+    return data.toString("utf8");
+  }
+  if (ArrayBuffer.isView(data)) {
+    return Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString("utf8");
+  }
+  return null;
+}
+
+function filterDebugChunk(
+  state: SuppressionState,
+  chunk: string,
+  shouldSuppressLine: (line: string) => boolean
+): string {
+  const combined = `${state.pending}${chunk}`;
+  const parts = combined.split("\n");
+  state.pending = parts.pop() ?? "";
+
+  let output = "";
+  for (const line of parts) {
+    if (state.suppressDebugBlock) {
+      if (line.trim() === "}") {
+        state.suppressDebugBlock = false;
+      }
+      continue;
+    }
+
+    if (isPrismaDebugHeader(line)) {
+      state.suppressDebugBlock = true;
+      continue;
+    }
+
+    if (shouldSuppressLine(line)) {
+      continue;
+    }
+
+    output += `${line}\n`;
+  }
+
+  if (!state.suppressDebugBlock) {
+    if (isLikelyPartialPrismaDebugHeader(state.pending)) {
+      return output;
+    }
+    if (!shouldSuppressLine(state.pending)) {
+      output += state.pending;
+    }
+    state.pending = "";
+  }
+
+  return output;
+}
+
+function isPrismaDebugHeader(line: string): boolean {
+  return /\bDEBUG\b/.test(line) && line.includes("prisma.query");
+}
+
+function isLikelyPartialPrismaDebugHeader(line: string): boolean {
+  return line.includes("DEBUG") || line.includes("prisma.query") || line.includes("prisma: {");
 }

@@ -1,6 +1,9 @@
 class PrismaClient {
   constructor() {
     this._middlewares = [];
+    this._eventListeners = {
+      query: []
+    };
     this._connected = false;
     this._runtimeDataModel = {
       models: {
@@ -34,7 +37,18 @@ class PrismaClient {
         return middleware(nextParams, runner);
       }
       await new Promise((resolve) => setTimeout(resolve, 2));
-      return nextParams.query(nextParams.args);
+      const result = await nextParams.query(nextParams.args);
+      const sql = `SELECT * FROM "${nextParams.model}" LIMIT 1`;
+      for (const listener of this._eventListeners.query) {
+        listener({
+          query: sql,
+          params: "[]",
+          duration: 2.1,
+          target: "quaint:sqlite",
+          timestamp: new Date()
+        });
+      }
+      return result;
     };
 
     return runner(params);
@@ -50,6 +64,13 @@ class PrismaClient {
 
   async $disconnect() {
     this._connected = false;
+  }
+
+  $on(event, callback) {
+    if (!this._eventListeners[event]) {
+      this._eventListeners[event] = [];
+    }
+    this._eventListeners[event].push(callback);
   }
 }
 

@@ -67,6 +67,8 @@ db.user.findFirst()
 - Supports default export and named exports (`db`, `prisma`, `client`)
 - Registers a TypeScript runtime loader only when `.ts` modules are imported
 - Loads `.env` and `.env.local` without overwriting existing vars
+- Suppresses common debug logger envs by default (`DEBUG`, `LOG_LEVEL`, `PINO_LOG_LEVEL`) to keep SQL output clean.
+  - Set `PRISMA_CONSOLE_ALLOW_DEBUG=1` to keep your app's debug logging unchanged.
 - History is persisted per project using hashed files under home directory:
   - `~/.prisma-console-history-<hash>`
   - disable with `PRISMA_CONSOLE_HISTORY=0`

@@ -110,7 +110,16 @@ describe("prisma-console CLI", () => {
 
     const { exitCode, output } = await runConsole(
       ["--cwd", fixturePath("standard-prisma"), "--no-color", "--quiet"],
-      ["db", "db.user.findFirst()", ".models", ".time on", "db.user.findFirst()", ".last", ".exit"]
+      [
+        "db",
+        "db.user.findFirst()",
+        ".models",
+        ".time on",
+        "db.user.findFirst()",
+        ".last",
+        ".query",
+        ".exit"
+      ]
     );
 
     expect(exitCode).toBe(0);
@@ -119,6 +128,8 @@ describe("prisma-console CLI", () => {
     expect(output).toContain("User");
     expect(output).toMatch(/Query User\.findFirst .*ms/i);
     expect(output).toMatch(/Last query: User\.findFirst .*ms/i);
+    expect(output).toMatch(/SQL .*ms .*User\.findFirst/i);
+    expect(output).toContain('SELECT * FROM "User" LIMIT 1');
   });
 
   it("loads a TypeScript-exported client module when @prisma/client cannot be resolved", async () => {
@@ -157,6 +168,20 @@ describe("prisma-console CLI", () => {
     expect(output).toMatch(/Query User\.findFirst .*ms/i);
     expect(output).toMatch(/Last query: User\.findFirst .*ms/i);
     expect(output).toContain("Query timing disabled");
+  });
+
+  it("shows SQL details via .query when debug query events are available", async () => {
+    await prepareStandardFixture();
+
+    const { exitCode, output } = await runConsole(
+      ["--cwd", fixturePath("standard-prisma"), "--no-color", "--quiet"],
+      ["db.user.findFirst()", ".query", ".sql", ".exit"]
+    );
+
+    expect(exitCode).toBe(0);
+    expect(output).toContain("SQL");
+    expect(output).toContain('SELECT * FROM "User" LIMIT 1');
+    expect(output).toMatch(/SQL .*ms .*User\.findFirst/i);
   });
 
   it("lists model names via .models", async () => {
