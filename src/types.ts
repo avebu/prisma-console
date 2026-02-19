@@ -19,6 +19,7 @@ export type PrismaClientLike = {
 export type ResolveClientOptions = {
   cwd: string;
   explicitClientPath?: string;
+  databaseUrl?: string;
   schemaPath?: string;
 };
 
@@ -49,6 +50,7 @@ export type QueryTimingController = {
 export type CliOptions = {
   cwd: string;
   client?: string;
+  db?: string;
   schema?: string;
   noColor: boolean;
   quiet: boolean;

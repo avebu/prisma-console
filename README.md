@@ -24,6 +24,7 @@ prisma-console [options]
 
 - `--cwd <path>`: run as if launched from this directory
 - `--client <path>`: explicit module exporting Prisma client instance/class
+- `--db <url>`: datasource URL used to instantiate `PrismaClient`
 - `--schema <path>`: optional Prisma schema path
 - `--no-color`: disable color output
 - `--quiet`: reduce startup banner/logs (useful in CI/tests)
@@ -65,6 +66,8 @@ db.user.findFirst()
   - `db.(ts|js)`
   - `prisma.(ts|js)`
 - Supports default export and named exports (`db`, `prisma`, `client`)
+- If no known path matches, scans project source files for likely `new PrismaClient(...)` modules
+- Resolves TypeScript path aliases from local `tsconfig.json`/`jsconfig.json` while loading discovered modules
 - Registers a TypeScript runtime loader only when `.ts` modules are imported
 - Loads `.env` and `.env.local` without overwriting existing vars
 - Suppresses common debug logger envs by default (`DEBUG`, `LOG_LEVEL`, `PINO_LOG_LEVEL`) to keep SQL output clean.

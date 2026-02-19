@@ -24,19 +24,19 @@ export async function startReplSession(options: ReplSessionOptions): Promise<voi
   const contextObject: Record<string, unknown> = {
     db: options.binding.db,
     prisma: options.binding.db,
-    Prisma: options.binding.Prisma
+    Prisma: options.binding.Prisma,
   };
 
   const context = vm.createContext(contextObject);
   let currentBinding = options.binding;
   let timing = attachQueryTiming(currentBinding.db, {
     noColor: options.noColor,
-    writeLine: (line) => process.stdout.write(`${line}\n`)
+    writeLine: (line) => process.stdout.write(`${line}\n`),
   });
   let lastResult: unknown = undefined;
   const inputState = {
     suppressNextQuitKey: false,
-    pagerAbortUntil: 0
+    pagerAbortUntil: 0,
   };
   const maxRecordsBeforePager = 20;
   const recordsPerPage = 20;
@@ -58,7 +58,7 @@ export async function startReplSession(options: ReplSessionOptions): Promise<voi
           await runArrayPager(server, value, {
             pageSize: recordsPerPage,
             noColor: options.noColor,
-            inputState
+            inputState,
           });
           clearReplInputBuffer(server);
           process.stdout.write("\n");
@@ -73,11 +73,11 @@ export async function startReplSession(options: ReplSessionOptions): Promise<voi
           return SUPPRESS_OUTPUT;
         }
         return value;
-      }
+      },
     }),
     writer: (value) => (value === SUPPRESS_OUTPUT ? "" : formatValue(value, !options.noColor)),
     ignoreUndefined: false,
-    useGlobal: false
+    useGlobal: false,
   });
   installInputSyntaxHighlighting(server, options.noColor, inputState);
 
@@ -101,11 +101,11 @@ export async function startReplSession(options: ReplSessionOptions): Promise<voi
 
       timing = attachQueryTiming(currentBinding.db, {
         noColor: options.noColor,
-        writeLine: (line) => process.stdout.write(`${line}\n`)
+        writeLine: (line) => process.stdout.write(`${line}\n`),
       });
       timing.enabled = wasTimingEnabled;
     },
-    getDb: () => currentBinding.db
+    getDb: () => currentBinding.db,
   });
 
   if (isHistoryEnabled()) {
@@ -155,7 +155,7 @@ function defineCommands(
     inputState: { suppressNextQuitKey: boolean; pagerAbortUntil: number };
     onReconnect: () => Promise<void>;
     getDb: () => PrismaClientLike;
-  }
+  },
 ): void {
   server.defineCommand("help", {
     help: "List available commands",
@@ -175,11 +175,11 @@ function defineCommands(
           ".connect         Call db.$connect()",
           ".disconnect      Call db.$disconnect()",
           ".clear           Clear screen",
-          ".exit            Exit console"
-        ].join("\n") + "\n"
+          ".exit            Exit console",
+        ].join("\n") + "\n",
       );
       this.displayPrompt();
-    }
+    },
   });
 
   const printModels = function (this: repl.REPLServer) {
@@ -194,12 +194,12 @@ function defineCommands(
 
   server.defineCommand("models", {
     help: "List Prisma models",
-    action: printModels
+    action: printModels,
   });
 
   server.defineCommand("tables", {
     help: "Alias for .models",
-    action: printModels
+    action: printModels,
   });
 
   server.defineCommand("env", {
@@ -211,7 +211,7 @@ function defineCommands(
         this.output.write(`Loaded env files:\n${options.envFiles.join("\n")}\n`);
       }
       this.displayPrompt();
-    }
+    },
   });
 
   server.defineCommand("time", {
@@ -229,7 +229,7 @@ function defineCommands(
         this.output.write("Usage: .time on|off\n");
       }
       this.displayPrompt();
-    }
+    },
   });
 
   server.defineCommand("last", {
@@ -240,11 +240,11 @@ function defineCommands(
         this.output.write("No query recorded yet.\n");
       } else {
         this.output.write(
-          `Last query: ${last.model}.${last.action} ${last.durationMs.toFixed(1)}ms at ${last.timestamp.toISOString()}\n`
+          `Last query: ${last.model}.${last.action} ${last.durationMs.toFixed(1)}ms at ${last.timestamp.toISOString()}\n`,
         );
       }
       this.displayPrompt();
-    }
+    },
   });
 
   const printQuery = function (this: repl.REPLServer) {
@@ -257,7 +257,7 @@ function defineCommands(
 
     if (!last.query) {
       this.output.write(
-        "Last query SQL is not available. Enable Prisma query debug logging to stream SQL events.\n"
+        "Last query SQL is not available. Enable Prisma query debug logging to stream SQL events.\n",
       );
       this.displayPrompt();
       return;
@@ -265,19 +265,19 @@ function defineCommands(
 
     const target = last.target ? ` target=${last.target}` : "";
     this.output.write(
-      `SQL ${last.durationMs.toFixed(1)}ms (${last.model}.${last.action})${target}\n${last.query}\n`
+      `SQL ${last.durationMs.toFixed(1)}ms (${last.model}.${last.action})${target}\n${last.query}\n`,
     );
     this.displayPrompt();
   };
 
   server.defineCommand("query", {
     help: "Show the last SQL query and duration",
-    action: printQuery
+    action: printQuery,
   });
 
   server.defineCommand("sql", {
     help: "Alias for .query",
-    action: printQuery
+    action: printQuery,
   });
 
   server.defineCommand("page", {
@@ -295,7 +295,7 @@ function defineCommands(
         await runArrayPager(server, lastResult, {
           pageSize: options.recordsPerPage,
           noColor: options.noColor,
-          inputState: options.inputState
+          inputState: options.inputState,
         });
       } else {
         await runPager(server, text, options.inputState);
@@ -303,7 +303,7 @@ function defineCommands(
       clearReplInputBuffer(server);
       this.output.write("\n");
       this.displayPrompt();
-    }
+    },
   });
 
   server.defineCommand("clear", {
@@ -311,7 +311,7 @@ function defineCommands(
     action() {
       this.output.write("\x1Bc");
       this.displayPrompt();
-    }
+    },
   });
 
   server.defineCommand("reload", {
@@ -324,7 +324,7 @@ function defineCommands(
         this.output.write(`Reload failed: ${(error as Error).message}\n`);
       }
       this.displayPrompt();
-    }
+    },
   });
 
   server.defineCommand("disconnect", {
@@ -333,7 +333,7 @@ function defineCommands(
       await safeDisconnect(options.getDb());
       this.output.write("Disconnected\n");
       this.displayPrompt();
-    }
+    },
   });
 
   server.defineCommand("connect", {
@@ -342,7 +342,7 @@ function defineCommands(
       await safeConnect(options.getDb());
       this.output.write("Connected\n");
       this.displayPrompt();
-    }
+    },
   });
 }
 
@@ -365,13 +365,11 @@ async function safeConnect(db: PrismaClientLike): Promise<void> {
 function printBanner(chalk: ChalkInstance): void {
   const title = chalk.bold.cyan("Prisma Console");
   process.stdout.write(
-    `${
-      boxen(`${title}\nRails-console-like REPL for Prisma`, {
-        padding: 1,
-        borderColor: "cyan",
-        borderStyle: "round"
-      })
-    }\n`
+    `${boxen(`${title}\nREPL for Prisma ORM`, {
+      padding: 1,
+      borderColor: "cyan",
+      borderStyle: "round",
+    })}\n`,
   );
 }
 
@@ -380,7 +378,7 @@ function printStartupInfo(
   cwd: string,
   source: string,
   envFiles: string[],
-  timing: QueryTimingController
+  timing: QueryTimingController,
 ): void {
   const tips = ".help  .tables  .models  .page  .last  .query  .time on/off  .exit";
   const lines = [
@@ -389,7 +387,7 @@ function printStartupInfo(
     `${chalk.dim("REPL symbols:")} db, prisma, Prisma`,
     `${chalk.dim("Quick tips:")} ${tips}`,
     `${chalk.dim("Env files:")} ${envFiles.length > 0 ? envFiles.join(", ") : "none"}`,
-    `${chalk.dim("Debug query stream:")} ${timing.debugQueryEventsAvailable ? "available" : "off"}`
+    `${chalk.dim("Debug query stream:")} ${timing.debugQueryEventsAvailable ? "available" : "off"}`,
   ];
 
   process.stdout.write(`${lines.join("\n")}\n`);
@@ -402,7 +400,7 @@ function shouldPageOutput(text: string, threshold: number): boolean {
 async function runPager(
   server: repl.REPLServer,
   text: string,
-  inputState: { suppressNextQuitKey: boolean; pagerAbortUntil: number }
+  inputState: { suppressNextQuitKey: boolean; pagerAbortUntil: number },
 ): Promise<void> {
   if (Date.now() < inputState.pagerAbortUntil) {
     return;
@@ -469,7 +467,7 @@ async function runArrayPager(
     pageSize: number;
     noColor: boolean;
     inputState: { suppressNextQuitKey: boolean; pagerAbortUntil: number };
-  }
+  },
 ): Promise<void> {
   if (Date.now() < options.inputState.pagerAbortUntil) {
     return;
@@ -506,7 +504,7 @@ async function runArrayPager(
       }
 
       process.stdout.write(
-        `\n-- records ${index}/${values.length} -- [space/enter: more, q: quit] `
+        `\n-- records ${index}/${values.length} -- [space/enter: more, q: quit] `,
       );
       drainStdinBuffer();
       while (true) {
@@ -549,7 +547,7 @@ function readSingleKey(): Promise<string> {
 function installInputSyntaxHighlighting(
   server: repl.REPLServer,
   noColor: boolean,
-  inputState: { suppressNextQuitKey: boolean; pagerAbortUntil: number }
+  inputState: { suppressNextQuitKey: boolean; pagerAbortUntil: number },
 ): void {
   if (noColor || !process.stdout.isTTY) {
     return;
@@ -609,7 +607,7 @@ function installInputSyntaxHighlighting(
           ? String((key as { name?: unknown }).name ?? "")
           : "";
       if (
-    inputState.suppressNextQuitKey &&
+        inputState.suppressNextQuitKey &&
         (s === "q" || s === "Q" || keyName.toLowerCase() === "q") &&
         (target.line ?? "").length === 0
       ) {
@@ -657,7 +655,10 @@ function pickReadlineInterface(serverWithInternals: {
   write?: (data: string | null, key?: { ctrl?: boolean; name?: string }) => void;
   output?: { write: (text: string) => void };
 } | null {
-  if (serverWithInternals.output && (serverWithInternals._refreshLine || serverWithInternals._ttyWrite)) {
+  if (
+    serverWithInternals.output &&
+    (serverWithInternals._refreshLine || serverWithInternals._ttyWrite)
+  ) {
     return serverWithInternals;
   }
   if (
@@ -759,15 +760,23 @@ function installPrismaDebugLogSuppression(): () => void {
 
 function installLineFilter(
   stream: NodeJS.WriteStream,
-  shouldSuppressLine: (line: string) => boolean
+  shouldSuppressLine: (line: string) => boolean,
 ): () => void {
   const originalWrite = stream.write.bind(stream);
   let pending = "";
   let suppressDebugBlock = false;
 
-  function filteredWrite(chunk: unknown, encoding?: BufferEncoding, callback?: (error?: Error | null) => void) {
+  function filteredWrite(
+    chunk: unknown,
+    encoding?: BufferEncoding,
+    callback?: (error?: Error | null) => void,
+  ) {
     const text =
-      typeof chunk === "string" ? chunk : Buffer.isBuffer(chunk) ? chunk.toString(encoding ?? "utf8") : "";
+      typeof chunk === "string"
+        ? chunk
+        : Buffer.isBuffer(chunk)
+          ? chunk.toString(encoding ?? "utf8")
+          : "";
     if (text.length === 0) {
       return originalWrite(chunk as never, encoding as never, callback as never);
     }
@@ -848,7 +857,7 @@ function installFsWriteSyncFilter(shouldSuppressLine: (line: string) => boolean)
   const originalWriteSync = fs.writeSync.bind(fs);
   const states: Record<number, SuppressionState> = {
     1: { pending: "", suppressDebugBlock: false },
-    2: { pending: "", suppressDebugBlock: false }
+    2: { pending: "", suppressDebugBlock: false },
   };
 
   fs.writeSync = ((fd: number, data: unknown, ...args: unknown[]) => {
@@ -891,7 +900,7 @@ function coerceWriteSyncDataToString(data: unknown): string | null {
 function filterDebugChunk(
   state: SuppressionState,
   chunk: string,
-  shouldSuppressLine: (line: string) => boolean
+  shouldSuppressLine: (line: string) => boolean,
 ): string {
   const combined = `${state.pending}${chunk}`;
   const parts = combined.split("\n");

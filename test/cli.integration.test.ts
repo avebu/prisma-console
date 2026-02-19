@@ -132,6 +132,18 @@ describe("prisma-console CLI", () => {
     expect(output).toContain('SELECT * FROM "User" LIMIT 1');
   });
 
+  it("creates Prisma client when --db is provided", async () => {
+    await prepareStandardFixture();
+
+    const { exitCode, output } = await runConsole(
+      ["--cwd", fixturePath("standard-prisma"), "--db", "file:./custom.db", "--no-color", "--quiet"],
+      ["db", ".exit"]
+    );
+
+    expect(exitCode).toBe(0);
+    expect(output).toContain("PrismaClient");
+  });
+
   it("loads a TypeScript-exported client module when @prisma/client cannot be resolved", async () => {
     const { exitCode, output } = await runConsole(
       ["--cwd", fixturePath("ts-exported-client"), "--no-color", "--quiet"],
@@ -140,6 +152,43 @@ describe("prisma-console CLI", () => {
 
     expect(exitCode).toBe(0);
     expect(output).toContain("fixture-two");
+  });
+
+  it("auto-discovers client module outside default paths and resolves tsconfig aliases", async () => {
+    const { exitCode, output } = await runConsole(
+      ["--cwd", fixturePath("ts-path-alias-discovery"), "--no-color", "--quiet"],
+      ["db.item.findFirst()", ".exit"]
+    );
+
+    expect(exitCode).toBe(0);
+    expect(output).toContain("alias-discovered");
+  });
+
+  it("falls back to local client discovery when @prisma/client exists but fails to load", async () => {
+    const { exitCode, output } = await runConsole(
+      ["--cwd", fixturePath("broken-prisma-package"), "--no-color", "--quiet"],
+      ["db.item.findFirst()", ".exit"]
+    );
+
+    expect(exitCode).toBe(0);
+    expect(output).toContain("fallback-discovered");
+  });
+
+  it("loads explicit --client module when tsconfig path aliases are inherited via extends", async () => {
+    const { exitCode, output } = await runConsole(
+      [
+        "--cwd",
+        fixturePath("ts-path-alias-extends"),
+        "--client",
+        "src/db/prisma.ts",
+        "--no-color",
+        "--quiet"
+      ],
+      ["db.item.findFirst()", ".exit"]
+    );
+
+    expect(exitCode).toBe(0);
+    expect(output).toContain("from-extends-alias");
   });
 
   it("fails with a helpful error if no Prisma client can be resolved", async () => {

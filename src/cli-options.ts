@@ -14,6 +14,9 @@ export function parseCliOptions(argv: string[]): CliOptions {
       client: {
         type: "string"
       },
+      db: {
+        type: "string"
+      },
       schema: {
         type: "string"
       },
@@ -41,6 +44,7 @@ export function parseCliOptions(argv: string[]): CliOptions {
   return {
     cwd: path.resolve(parsed.values.cwd ?? process.cwd()),
     client: parsed.values.client,
+    db: parsed.values.db,
     schema: parsed.values.schema,
     noColor: parsed.values["no-color"],
     quiet: parsed.values.quiet,
@@ -59,6 +63,7 @@ export function getHelpText(): string {
     "Options:",
     "  --cwd <path>      Run as if launched from this directory",
     "  --client <path>   Explicit module path exporting Prisma client instance/class",
+    "  --db <url>        Prisma datasource URL used to create Prisma client",
     "  --schema <path>   Optional Prisma schema path",
     "  --no-color        Disable colored output",
     "  --quiet           Reduce startup logs/banner",

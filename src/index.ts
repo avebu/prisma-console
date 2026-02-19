@@ -32,6 +32,7 @@ export async function runCli(argv: string[], version: string): Promise<number> {
     const binding = await resolvePrismaBinding({
       cwd: options.cwd,
       explicitClientPath: options.client,
+      databaseUrl: options.db,
       schemaPath: options.schema
     });
 
