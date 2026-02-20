@@ -86,6 +86,10 @@ npm run typecheck
 npm run lint
 ```
 
+## Contributing
+
+See [CONTRIBUTION.md](./CONTRIBUTION.md) for the full contribution guide.
+
 ## Troubleshooting
 
 ### Prisma client not found
